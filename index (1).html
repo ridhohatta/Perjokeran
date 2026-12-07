@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f6fed">
+<title>Papan Skor</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mut:#6b6a64;--line:#e4e2da;--acc:#2f6fed;--gold:#c98a00;--ok:#1f9d55;--bad:#d33}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#202020;--tx:#f0efe9;--mut:#9a988f;--line:#333;--acc:#6b9bff;--gold:#f0b429;--ok:#4cc380;--bad:#ff6b6b;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px 12px 40px}
+h1{font-size:22px;margin:0 0 2px}
+.sub{color:var(--mut);font-size:13px;display:flex;align-items:center;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mut)}.dot.on{background:var(--ok)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px}
+.warn{background:#fff3cd;color:#664d03;border-radius:10px;padding:10px;font-size:14px;margin-bottom:14px}
+.rank{display:grid;gap:8px}
+.r{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--line)}
+.r b.n{width:26px;height:26px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:13px}
+.r.first{border-color:var(--gold)}.r.first b.n{background:var(--gold);color:#fff}
+.r .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r .tt{font-size:20px;font-weight:700}
+.wrap{overflow-x:auto}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:max-content}
+th,td{padding:4px;text-align:center;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--mut);font-weight:600}
+th:first-child,td:first-child{position:sticky;left:0;background:var(--card);z-index:1;text-align:left}
+input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;width:64px;text-align:center}
+input.name{width:110px;text-align:left;font-weight:600}
+input.me{width:100%;text-align:left}
+input:focus{outline:2px solid var(--acc);border-color:transparent}
+.cell{display:flex;gap:3px;align-items:center}
+td.tot{font-weight:700;font-size:17px;padding:4px 10px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:9px 14px;border-radius:10px;cursor:pointer}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button.x{color:var(--bad)}
+button.pm{padding:8px 9px;font-weight:700}
+button:disabled{opacity:.4}
+h2{font-size:15px;margin:0 0 8px}
+label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
+.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--mut);max-height:220px;overflow:auto}
+.log li{padding:4px 0;border-bottom:1px dashed var(--line)}
+.note{font-size:12px;color:var(--mut);margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>🏆 Papan Skor</h1>
+<div class="sub"><span class="dot" id="dot"></span><span id="status">Menghubungkan…</span><span id="roomLbl"></span></div>
+<div class="warn" id="warn" hidden>Firebase belum diisi. Papan skor berjalan dalam mode lokal (tidak dibagikan). Ikuti langkah di file PETUNJUK.md.</div>
+
+<div class="card">
+<label for="me">Nama Anda (tercatat di riwayat)</label>
+<input class="me" id="me" placeholder="Ketik nama Anda" maxlength="30">
+</div>
+
+<div class="card"><h2>Peringkat</h2><div class="rank" id="rank"></div></div>
+
+<div class="card">
+<h2>Poin per putaran</h2>
+<div class="wrap"><table id="tbl"></table></div>
+<div class="btns">
+<button class="p" id="addRound">+ Putaran</button>
+<button id="delRound">− Putaran</button>
+<button id="addP">+ Pemain</button>
+<button id="delP">− Pemain</button>
+<button class="x" id="reset">Reset</button>
+</div>
+<div class="note" id="note"></div>
+</div>
+
+<div class="card"><h2>Riwayat perubahan</h2><ul class="log" id="log"></ul></div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+/* ===== ISI BAGIAN INI DENGAN KONFIGURASI FIREBASE ANDA ===== */
+const FIREBASE_CONFIG = {
+  apiKey: "ISI_API_KEY",
+  authDomain: "ISI_PROJECT_ID.firebaseapp.com",
+  databaseURL: "ISI_DATABASE_URL",
+  projectId: "ISI_PROJECT_ID",
+  appId: "ISI_APP_ID"
+};
+/* ============================================================ */
+
+const $ = id => document.getElementById(id);
+const DEF = () => ({players:["Pemain 1","Pemain 2","Pemain 3","Pemain 4"].map(n=>({name:n,s:[0]})),rounds:1,log:[]});
+const num = v => {const n=parseFloat(v);return isFinite(n)?n:0};
+const tot = p => p.s.reduce((a,b)=>a+num(b),0);
+const tm = () => new Date().toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+
+let S = DEF(), ref = null, ME = "";
+try{ME=localStorage.getItem("ps_nama")||""}catch(e){}
+$("me").value = ME;
+$("me").onchange = () => {ME=$("me").value.trim();try{localStorage.setItem("ps_nama",ME)}catch(e){}};
+
+const room = (location.hash.slice(1)||"utama").replace(/[^a-zA-Z0-9_-]/g,"").slice(0,30)||"utama";
+$("roomLbl").textContent = "· Ruang: "+room;
+addEventListener("hashchange",()=>location.reload());
+
+// Firebase menghapus array kosong dan mengubah array jarang menjadi objek; rapikan.
+function norm(d){
+  const o = Object.assign(DEF(), d||{});
+  o.players = Array.isArray(o.players)?o.players:Object.values(o.players||{});
+  o.players.forEach(p=>{p.name=p.name||"";p.s=Array.isArray(p.s)?p.s:Object.values(p.s||{});while(p.s.length<o.rounds)p.s.push(0)});
+  o.log = Array.isArray(o.log)?o.log:Object.values(o.log||{});
+  o.rounds = Math.max(1,o.rounds|0);
+  return o;
+}
+function mutate(fn,msg){
+  const entry = tm()+" · "+(ME||"Seseorang")+" — "+msg;
+  const apply = cur => {const c=norm(JSON.parse(JSON.stringify(cur||{})));fn(c);c.log=[entry].concat(c.log||[]).slice(0,40);return c};
+  if(!ref){S=apply(S);render();return}
+  ref.transaction(cur=>apply(cur),(err)=>{if(err){$("status").textContent="Gagal menyimpan: "+err.message}});
+}
+
+function render(){
+  const act=document.activeElement,key=act&&act.dataset?act.dataset.k:null;
+  const order=S.players.map(p=>({n:p.name,t:tot(p)})).sort((a,b)=>b.t-a.t);
+  $("rank").innerHTML="";
+  order.forEach((o,i)=>{
+    const d=document.createElement("div");d.className="r"+(i===0&&o.t>0?" first":"");
+    d.innerHTML='<b class="n"></b><span class="nm"></span><span class="tt"></span>';
+    d.children[0].textContent=i+1;d.children[1].textContent=o.n;d.children[2].textContent=o.t;
+    $("rank").appendChild(d);
+  });
+  const t=$("tbl");t.innerHTML="";
+  let h="<tr><th>Pemain</th>";
+  for(let r=0;r<S.rounds;r++)h+="<th>R"+(r+1)+"</th>";
+  t.insertAdjacentHTML("beforeend",h+"<th>Total</th></tr>");
+  S.players.forEach((p,pi)=>{
+    const tr=document.createElement("tr");
+    let td=document.createElement("td");
+    const ni=document.createElement("input");ni.className="name";ni.value=p.name;ni.dataset.k="n"+pi;
+    ni.onchange=()=>{const old=p.name,nv=ni.value.trim()||old;mutate(c=>{c.players[pi].name=nv},"Nama “"+old+"” diubah menjadi “"+nv+"”")};
+    td.appendChild(ni);tr.appendChild(td);
+    for(let r=0;r<S.rounds;r++){
+      td=document.createElement("td");
+      const i=document.createElement("input");i.type="number";i.step="any";i.value=p.s[r]??0;i.dataset.k="s"+pi+"_"+r;
+      i.onfocus=()=>i.select();
+      const setVal=v=>{const o=p.s[r]??0;mutate(c=>{c.players[pi].s[r]=v},p.name+" putaran "+(r+1)+": "+o+" → "+v)};
+      i.onchange=()=>setVal(num(i.value));
+      const b=document.createElement("button");b.className="pm";b.textContent="±";b.title="Balik plus/minus";
+      b.onclick=()=>{const n=-num(i.value);setVal(n===0?0:n)};
+      const w=document.createElement("div");w.className="cell";w.append(i,b);
+      td.appendChild(w);tr.appendChild(td);
+    }
+    td=document.createElement("td");td.className="tot";td.textContent=tot(p);tr.appendChild(td);
+    t.appendChild(tr);
+  });
+  $("addP").disabled=S.players.length>=5;
+  $("delP").disabled=S.players.length<=4;
+  $("delRound").disabled=S.rounds<=1;
+  $("note").textContent=S.players.length+" pemain · "+S.rounds+" putaran · total dihitung otomatis";
+  $("log").innerHTML="";
+  (S.log||[]).forEach(x=>{const li=document.createElement("li");li.textContent=x;$("log").appendChild(li)});
+  if(key){const el=document.querySelector('[data-k="'+key+'"]');if(el)el.focus()}
+}
+
+$("addRound").onclick=()=>mutate(c=>{c.rounds++;c.players.forEach(p=>p.s[c.rounds-1]=0)},"Putaran ditambahkan");
+const sure=(id,fn)=>{const b=$(id),t=b.textContent;b.onclick=()=>{
+  if(b.dataset.a){clearTimeout(+b.dataset.a);delete b.dataset.a;b.textContent=t;fn();return}
+  b.textContent="Yakin? Ketuk lagi";b.dataset.a=setTimeout(()=>{delete b.dataset.a;b.textContent=t},3000)}};
+sure("delRound",()=>mutate(c=>{if(c.rounds>1){c.players.forEach(p=>p.s.length=c.rounds-1);c.rounds--}},"Putaran terakhir dihapus"));
+$("addP").onclick=()=>mutate(c=>{if(c.players.length<5)c.players.push({name:"Pemain "+(c.players.length+1),s:Array(c.rounds).fill(0)})},"Pemain ditambahkan");
+sure("delP",()=>mutate(c=>{if(c.players.length>4)c.players.pop()},"Pemain terakhir dihapus"));
+sure("reset",()=>mutate(c=>{const l=c.log;Object.assign(c,DEF());c.log=l},"Papan skor direset"));
+
+render();
+if(FIREBASE_CONFIG.apiKey.startsWith("ISI_")){
+  $("warn").hidden=false;$("status").textContent="Mode lokal";
+}else{
+  try{
+    firebase.initializeApp(FIREBASE_CONFIG);
+    ref=firebase.database().ref("papanSkor/"+room);
+    ref.on("value",snap=>{
+      S=norm(snap.val());
+      $("dot").classList.add("on");$("status").textContent="Langsung tersinkron di semua ponsel";
+      render();
+    },err=>{$("status").textContent="Gagal terhubung: "+err.message});
+  }catch(e){$("status").textContent="Konfigurasi Firebase tidak valid"}
+}
+</script>
+</body>
+</html>
