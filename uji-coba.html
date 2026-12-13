@@ -17,10 +17,11 @@ h1{font-size:22px;margin:0 0 2px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px}
 .rank{display:grid;gap:8px}
 .r{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--line)}
-.r b.n{min-width:28px;height:28px;padding:0 6px;border-radius:999px;background:var(--line);display:grid;place-items:center;font-size:14px}
+.r b.n{width:26px;height:26px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:13px;flex-shrink:0}
 .r.first{border-color:var(--gold)}.r.first b.n{background:var(--gold);color:#fff}
 .r .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.r .tt{font-size:20px;font-weight:700}
+.r .ico{font-size:17px;line-height:1;min-width:20px;text-align:center}
+.r .tt{font-size:20px;font-weight:700;min-width:44px;text-align:right}
 .wrap{overflow-x:auto}
 table{border-collapse:separate;border-spacing:0;width:100%;min-width:max-content}
 th,td{padding:4px;text-align:center;border-bottom:1px solid var(--line)}
@@ -42,6 +43,13 @@ button.pm{padding:8px 9px;font-weight:700}
 button:disabled{opacity:.4}
 h2{font-size:15px;margin:0 0 8px}
 label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab-btn{font-size:14px;font-weight:600;padding:8px 14px}
+.tab-btn.active{background:var(--acc);border-color:var(--acc);color:#fff}
+.tab-panel{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.panel-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.panel-top h2{margin:0}
+.hide-btn{padding:5px 10px;font-size:12px;color:var(--mut)}
 .log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--mut);max-height:220px;overflow:auto}
 .log li{padding:4px 0;border-bottom:1px dashed var(--line)}
 .note{font-size:12px;color:var(--mut);margin-top:8px}
@@ -78,16 +86,32 @@ label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
 </div>
 
 <div class="card">
-  <h2>Ruang Permainan</h2>
-  <div class="room-row">
-    <button type="button" class="p" id="copyRoom">Salin Link Ruang</button>
-    <input type="text" id="newRoomInput" placeholder="Nama ruang baru (mis. meja-malam)" maxlength="30">
-    <button type="button" id="goRoomBtn">Masuk Ruang</button>
+  <div class="tabs" role="tablist">
+    <button type="button" class="tab-btn" id="tabRoom" role="tab" aria-selected="false">Ruang Permainan</button>
+    <button type="button" class="tab-btn" id="tabLog" role="tab" aria-selected="false">Riwayat Perubahan</button>
   </div>
-  <div class="note" id="roomNote">Gunakan huruf, angka, tanda hubung (-), atau garis bawah (_).</div>
-</div>
 
-<div class="card"><h2>Riwayat perubahan</h2><ul class="log" id="log"></ul></div>
+  <div class="tab-panel" id="panelRoom" hidden>
+    <div class="panel-top">
+      <h2>Ruang Permainan</h2>
+      <button type="button" class="hide-btn" data-close-tab="room">Sembunyikan</button>
+    </div>
+    <div class="room-row">
+      <button type="button" class="p" id="copyRoom">Salin Link Ruang</button>
+      <input type="text" id="newRoomInput" placeholder="Nama ruang baru (mis. meja-malam)" maxlength="30">
+      <button type="button" id="goRoomBtn">Masuk Ruang</button>
+    </div>
+    <div class="note" id="roomNote">Gunakan huruf, angka, tanda hubung (-), atau garis bawah (_).</div>
+  </div>
+
+  <div class="tab-panel" id="panelLog" hidden>
+    <div class="panel-top">
+      <h2>Riwayat perubahan</h2>
+      <button type="button" class="hide-btn" data-close-tab="log">Sembunyikan</button>
+    </div>
+    <ul class="log" id="log"></ul>
+  </div>
+</div>
 </main>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -111,10 +135,30 @@ const tot = p => p.s.reduce((a,b)=>a+num(b),0);
 const tm = () => new Date().toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"});
 const cleanRoom = v => (v||"").trim().replace(/[^a-zA-Z0-9_-]/g,"").slice(0,30);
 
-let S = DEF(), ref = null, ME = "", pendingSync = false;
+let S = DEF(), ref = null, ME = "", pendingSync = false, activeTab = null;
 try{ME=localStorage.getItem("ps_nama")||""}catch(e){}
 $("me").value = ME;
 $("me").onchange = () => {ME=$("me").value.trim();try{localStorage.setItem("ps_nama",ME)}catch(e){}};
+
+// Pengaturan Tab Berjejer (Ruang Permainan & Riwayat Perubahan)
+function setActiveTab(tabName) {
+  activeTab = (activeTab === tabName) ? null : tabName;
+  const isRoom = activeTab === "room";
+  const isLog = activeTab === "log";
+
+  $("tabRoom").classList.toggle("active", isRoom);
+  $("tabLog").classList.toggle("active", isLog);
+  $("tabRoom").setAttribute("aria-selected", String(isRoom));
+  $("tabLog").setAttribute("aria-selected", String(isLog));
+
+  $("panelRoom").hidden = !isRoom;
+  $("panelLog").hidden = !isLog;
+}
+$("tabRoom").onclick = () => setActiveTab("room");
+$("tabLog").onclick = () => setActiveTab("log");
+document.querySelectorAll("[data-close-tab]").forEach(btn => {
+  btn.onclick = () => setActiveTab(btn.dataset.closeTab);
+});
 
 const room = cleanRoom(location.hash.slice(1)) || "utama";
 if (!location.hash.slice(1) || cleanRoom(location.hash.slice(1)) !== location.hash.slice(1)) {
@@ -201,8 +245,11 @@ function render(){
   order.forEach((o,i)=>{
     const d=document.createElement("div");d.className="r"+(i===0&&pointsActive?" first":"");
     const icon = getRankIcon(i, order.length, pointsActive);
-    d.innerHTML='<b class="n"></b><span class="nm"></span><span class="tt"></span>';
-    d.children[0].textContent=icon;d.children[1].textContent=o.n;d.children[2].textContent=o.t;
+    d.innerHTML='<b class="n"></b><span class="nm"></span><span class="ico"></span><span class="tt"></span>';
+    d.children[0].textContent=i+1;
+    d.children[1].textContent=o.n;
+    d.children[2].textContent=icon;
+    d.children[3].textContent=o.t;
     $("rank").appendChild(d);
   });
 
