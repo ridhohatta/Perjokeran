@@ -6,50 +6,66 @@
 <meta name="theme-color" content="#2f6fed">
 <title>Papan Skor (Uji Coba)</title>
 <style>
-:root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mut:#6b6a64;--line:#e4e2da;--acc:#2f6fed;--gold:#c98a00;--ok:#1f9d55;--bad:#d33}
-@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#202020;--tx:#f0efe9;--mut:#9a988f;--line:#333;--acc:#6b9bff;--gold:#f0b429;--ok:#4cc380;--bad:#ff6b6b;color-scheme:dark}}
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mut:#6b6a64;--line:#e4e2da;--acc:#2f6fed;--gold:#c98a00;--ok:#1f9d55;--bad:#d33;--king-bg:rgba(201,138,0,.14);--king-bd:rgba(201,138,0,.45);--clown-bg:rgba(221,51,51,.12);--clown-bd:rgba(221,51,51,.42)}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#202020;--tx:#f0efe9;--mut:#9a988f;--line:#333;--acc:#6b9bff;--gold:#f0b429;--ok:#4cc380;--bad:#ff6b6b;--king-bg:rgba(240,180,41,.16);--king-bd:rgba(240,180,41,.48);--clown-bg:rgba(255,107,107,.15);--clown-bd:rgba(255,107,107,.45);color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:720px;margin:0 auto;padding:16px 12px 48px}
-h1{font-size:22px;margin:0 0 2px}
-.sub{color:var(--mut);font-size:13px;display:flex;align-items:center;gap:6px;margin-bottom:14px;flex-wrap:wrap}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--mut)}.dot.on{background:var(--ok)}
+h1{font-size:22px;margin:0 0 6px}
+
+/* Status ruang & koneksi */
+.sub{display:flex;align-items:center;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.status-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:12.5px;color:var(--mut)}
+.status-chip.room{font-weight:600;color:var(--tx)}
+.status-chip.offline{border-color:var(--bad);color:var(--bad)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mut);flex-shrink:0}.dot.on{background:var(--ok)}
+
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px}
 .rank{display:grid;gap:8px}
 .r{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--line)}
 .r b.n{width:26px;height:26px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:13px;flex-shrink:0}
 .r.first{border-color:var(--gold)}.r.first b.n{background:var(--gold);color:#fff}
 .r .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.r .ico{font-size:17px;line-height:1;min-width:20px;text-align:center}
+
+/* Bingkai halus kontras untuk ikon peringkat */
+.r .ico{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0 6px;border-radius:9px;font-size:16px;line-height:1}
+.r .ico:empty{display:none}
+.r .ico.king{background:var(--king-bg);border:1px solid var(--king-bd)}
+.r .ico.clown{background:var(--clown-bg);border:1px solid var(--clown-bd)}
+
 .r .tt{font-size:20px;font-weight:700;min-width:44px;text-align:right}
-.wrap{overflow-x:auto}
+.neg{color:var(--bad)}
+
+.wrap{overflow-x:auto;scroll-behavior:smooth}
 table{border-collapse:separate;border-spacing:0;width:100%;min-width:max-content}
-th,td{padding:4px;text-align:center;border-bottom:1px solid var(--line)}
+th,td{padding:5px 4px;text-align:center;border-bottom:1px solid var(--line)}
 th{font-size:12px;color:var(--mut);font-weight:600}
 th:first-child,td:first-child{position:sticky;left:0;background:var(--card);z-index:1;text-align:left}
-input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;width:64px;text-align:center}
-input.name{width:110px;text-align:left;font-weight:600}
-input.me{width:100%;text-align:left}
+
+/* Area sentuh input & tombol */
+input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 8px;min-height:40px;width:68px;text-align:center}
+input.name{width:114px;text-align:left;font-weight:600}
+input.me{width:100%;min-height:42px;padding:10px 12px;text-align:left}
 input:focus{outline:2px solid var(--acc);border-color:transparent}
-.cell{display:flex;gap:3px;align-items:center}
+.cell{display:flex;gap:4px;align-items:center}
 td.tot{font-weight:700;font-size:17px;padding:4px 10px}
 .btns,.room-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .btns{margin-top:12px}
-.room-row input{flex:1;min-width:160px;width:auto;text-align:left}
-button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:9px 14px;border-radius:10px;cursor:pointer}
+.room-row input{flex:1;min-width:170px;width:auto;text-align:left}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--tx);min-height:40px;padding:9px 14px;border-radius:10px;cursor:pointer;touch-action:manipulation}
 button.p{background:var(--acc);border-color:var(--acc);color:#fff}
 button.x{color:var(--bad)}
-button.pm{padding:8px 9px;font-weight:700}
+button.pm{min-width:38px;min-height:40px;padding:8px 10px;font-weight:700}
 button:disabled{opacity:.4}
 h2{font-size:15px;margin:0 0 8px}
 label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap}
-.tab-btn{font-size:14px;font-weight:600;padding:8px 14px}
+.tab-btn{font-size:14px;font-weight:600;min-height:40px;padding:8px 14px}
 .tab-btn.active{background:var(--acc);border-color:var(--acc);color:#fff}
 .tab-panel{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
 .panel-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
 .panel-top h2{margin:0}
-.hide-btn{padding:5px 10px;font-size:12px;color:var(--mut)}
+.hide-btn{min-height:36px;padding:6px 12px;font-size:12.5px;color:var(--mut)}
 .log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--mut);max-height:220px;overflow:auto}
 .log li{padding:4px 0;border-bottom:1px dashed var(--line)}
 .note{font-size:12px;color:var(--mut);margin-top:8px}
@@ -58,11 +74,10 @@ label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
 <body>
 <main>
 <h1>🏆 Papan Skor <span style="font-size:12px;font-weight:600;color:var(--mut)">(Uji Coba)</span></h1>
-<div class="sub">
-  <span class="dot" id="dot"></span>
-  <span id="status">Menghubungkan…</span>
-  <span id="roomLbl"></span>
-  <span id="offlineLbl"></span>
+<div class="sub" aria-live="polite">
+  <span class="status-chip"><span class="dot" id="dot"></span><span id="status">Menghubungkan…</span></span>
+  <span class="status-chip room" id="roomLbl">Ruang: utama</span>
+  <span class="status-chip offline" id="offlineLbl" hidden>Mode Offline (cache lokal)</span>
 </div>
 
 <div class="card">
@@ -74,7 +89,7 @@ label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
 
 <div class="card">
   <h2>Poin per putaran</h2>
-  <div class="wrap"><table id="tbl"></table></div>
+  <div class="wrap" id="tblWrap"><table id="tbl"></table></div>
   <div class="btns">
     <button class="p" id="addRound">+ Putaran</button>
     <button id="delRound">− Putaran</button>
@@ -135,12 +150,11 @@ const tot = p => p.s.reduce((a,b)=>a+num(b),0);
 const tm = () => new Date().toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"});
 const cleanRoom = v => (v||"").trim().replace(/[^a-zA-Z0-9_-]/g,"").slice(0,30);
 
-let S = DEF(), ref = null, ME = "", pendingSync = false, activeTab = null;
+let S = DEF(), ref = null, ME = "", pendingSync = false, activeTab = null, prevRounds = S.rounds;
 try{ME=localStorage.getItem("ps_nama")||""}catch(e){}
 $("me").value = ME;
 $("me").onchange = () => {ME=$("me").value.trim();try{localStorage.setItem("ps_nama",ME)}catch(e){}};
 
-// Pengaturan Tab Berjejer (Ruang Permainan & Riwayat Perubahan)
 function setActiveTab(tabName) {
   activeTab = (activeTab === tabName) ? null : tabName;
   const isRoom = activeTab === "room";
@@ -164,7 +178,7 @@ const room = cleanRoom(location.hash.slice(1)) || "utama";
 if (!location.hash.slice(1) || cleanRoom(location.hash.slice(1)) !== location.hash.slice(1)) {
   history.replaceState(null, "", "#" + room);
 }
-$("roomLbl").textContent = "· Ruang: " + room;
+$("roomLbl").textContent = "Ruang: " + room;
 addEventListener("hashchange", () => location.reload());
 
 $("copyRoom").onclick = async () => {
@@ -227,11 +241,15 @@ function hasAnyPointsInput() {
   return S.players.some(p => (p.s || []).some(val => num(val) !== 0));
 }
 
-function getRankIcon(index, totalCount, pointsActive) {
-  if (!pointsActive) return "";
-  if (index === 0) return "👑";
-  if (index === totalCount - 1 && totalCount > 1) return "🤡";
-  return "";
+function getRankIconData(index, totalCount, pointsActive) {
+  if (!pointsActive) return { icon: "", cls: "" };
+  if (index === 0) return { icon: "👑", cls: "king" };
+  if (index === totalCount - 1 && totalCount > 1) return { icon: "🤡", cls: "clown" };
+  return { icon: "", cls: "" };
+}
+
+function syncNegClass(el, val) {
+  el.classList.toggle("neg", num(val) < 0);
 }
 
 function render(){
@@ -239,17 +257,21 @@ function render(){
   const key = act && act.dataset ? act.dataset.k : null;
   const editingTable = isEditingScoreOrName();
   const pointsActive = hasAnyPointsInput();
+  const addedRound = S.rounds > prevRounds;
+  prevRounds = S.rounds;
 
   const order=S.players.map(p=>({n:p.name,t:tot(p)})).sort((a,b)=>b.t-a.t);
   $("rank").innerHTML="";
   order.forEach((o,i)=>{
     const d=document.createElement("div");d.className="r"+(i===0&&pointsActive?" first":"");
-    const icon = getRankIcon(i, order.length, pointsActive);
+    const badge = getRankIconData(i, order.length, pointsActive);
     d.innerHTML='<b class="n"></b><span class="nm"></span><span class="ico"></span><span class="tt"></span>';
     d.children[0].textContent=i+1;
     d.children[1].textContent=o.n;
-    d.children[2].textContent=icon;
+    d.children[2].textContent=badge.icon;
+    d.children[2].className="ico"+(badge.cls?" "+badge.cls:"");
     d.children[3].textContent=o.t;
+    syncNegClass(d.children[3], o.t);
     $("rank").appendChild(d);
   });
 
@@ -267,7 +289,10 @@ function render(){
       td.appendChild(ni);tr.appendChild(td);
       for(let r=0;r<S.rounds;r++){
         td=document.createElement("td");
-        const i=document.createElement("input");i.type="number";i.step="any";i.value=p.s[r]??0;i.dataset.k="s"+pi+"_"+r;
+        const val = p.s[r]??0;
+        const i=document.createElement("input");i.type="number";i.step="any";i.value=val;i.dataset.k="s"+pi+"_"+r;
+        syncNegClass(i, val);
+        i.oninput=()=>syncNegClass(i, i.value);
         i.onfocus=()=>i.select();
         const setVal=v=>{const o=p.s[r]??0;mutate(c=>{c.players[pi].s[r]=v},p.name+" putaran "+(r+1)+": "+o+" → "+v)};
         i.onchange=()=>setVal(num(i.value));
@@ -277,10 +302,14 @@ function render(){
         const w=document.createElement("div");w.className="cell";w.append(i,b);
         td.appendChild(w);tr.appendChild(td);
       }
-      td=document.createElement("td");td.className="tot";td.textContent=tot(p);tr.appendChild(td);
+      const totalVal = tot(p);
+      td=document.createElement("td");td.className="tot";td.textContent=totalVal;
+      syncNegClass(td, totalVal);
+      tr.appendChild(td);
       t.appendChild(tr);
     });
     if(key){const el=document.querySelector('[data-k="'+key+'"]');if(el)el.focus()}
+    if(addedRound && $("tblWrap")){$("tblWrap").scrollLeft=$("tblWrap").scrollWidth}
   } else {
     pendingSync = true;
   }
@@ -303,11 +332,11 @@ sure("delP",()=>mutate(c=>{if(c.players.length>4)c.players.pop()},"Pemain terakh
 sure("reset",()=>mutate(c=>{const l=c.log;Object.assign(c,DEF());c.log=l},"Papan skor direset"));
 
 const cached = loadCache();
-if (cached) S = cached;
+if (cached) { S = cached; prevRounds = S.rounds; }
 render();
 
 function updateNetBadge() {
-  $("offlineLbl").textContent = navigator.onLine ? "" : "· Mode Offline (cache lokal)";
+  $("offlineLbl").hidden = navigator.onLine;
 }
 updateNetBadge();
 addEventListener("online", updateNetBadge);
