@@ -173,6 +173,7 @@ const FIREBASE_CONFIG = {
 };
 const DEFAULT_EDITOR_PIN = "1234";
 const DEFAULT_MASTER_PIN = "9999";
+const LAST_ROOM_KEY = "ps_last_room";
 
 const $ = id => document.getElementById(id);
 const DEF = () => ({players:["Pemain 1","Pemain 2","Pemain 3","Pemain 4"].map(n=>({name:n,s:[0]})),rounds:1,log:[]});
@@ -180,6 +181,19 @@ const num = v => {const n=parseFloat(v);return isFinite(n)?n:0};
 const tot = p => p.s.reduce((a,b)=>a+num(b),0);
 const tm = () => new Date().toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"});
 const cleanRoom = v => (v||"").trim().replace(/[^a-zA-Z0-9_-]/g,"").slice(0,30);
+
+function getLastRoom() {
+  try {
+    return cleanRoom(localStorage.getItem(LAST_ROOM_KEY)) || "utama";
+  } catch (e) {
+    return "utama";
+  }
+}
+function saveLastRoom(roomName) {
+  try {
+    localStorage.setItem(LAST_ROOM_KEY, roomName);
+  } catch (e) {}
+}
 
 let S = DEF(), ref = null, ME = "", pendingSync = false, activeTab = null, prevRounds = S.rounds;
 try{ME=localStorage.getItem("ps_nama")||""}catch(e){}
@@ -209,10 +223,12 @@ document.querySelectorAll("[data-close-tab]").forEach(btn => {
   btn.onclick = () => setActiveTab(btn.dataset.closeTab);
 });
 
-const room = cleanRoom(location.hash.slice(1)) || "utama";
-if (!location.hash.slice(1) || cleanRoom(location.hash.slice(1)) !== location.hash.slice(1)) {
+const rawHash = location.hash.slice(1);
+const room = cleanRoom(rawHash) || getLastRoom();
+if (rawHash !== room) {
   history.replaceState(null, "", "#" + room);
 }
+saveLastRoom(room);
 $("roomLbl").textContent = "Ruang: " + room;
 addEventListener("hashchange", () => location.reload());
 
@@ -395,6 +411,7 @@ function goToRoom() {
     $("roomNote").textContent = "Masukkan nama ruang yang valid (huruf/angka/-/_).";
     return;
   }
+  saveLastRoom(target);
   location.hash = "#" + target;
 }
 $("goRoomBtn").onclick = goToRoom;
