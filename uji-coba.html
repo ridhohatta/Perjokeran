@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f6fed">
+<title>Papan Skor (Uji Coba)</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mut:#6b6a64;--line:#e4e2da;--acc:#2f6fed;--gold:#c98a00;--ok:#1f9d55;--bad:#d33}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#202020;--tx:#f0efe9;--mut:#9a988f;--line:#333;--acc:#6b9bff;--gold:#f0b429;--ok:#4cc380;--bad:#ff6b6b;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px 12px 48px}
+h1{font-size:22px;margin:0 0 2px}
+.sub{color:var(--mut);font-size:13px;display:flex;align-items:center;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mut)}.dot.on{background:var(--ok)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px}
+.rank{display:grid;gap:8px}
+.r{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--line)}
+.r b.n{width:26px;height:26px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:13px}
+.r.first{border-color:var(--gold)}.r.first b.n{background:var(--gold);color:#fff}
+.r .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r .tt{font-size:20px;font-weight:700}
+.wrap{overflow-x:auto}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:max-content}
+th,td{padding:4px;text-align:center;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--mut);font-weight:600}
+th:first-child,td:first-child{position:sticky;left:0;background:var(--card);z-index:1;text-align:left}
+input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;width:64px;text-align:center}
+input.name{width:110px;text-align:left;font-weight:600}
+input.me{width:100%;text-align:left}
+input:focus{outline:2px solid var(--acc);border-color:transparent}
+.cell{display:flex;gap:3px;align-items:center}
+td.tot{font-weight:700;font-size:17px;padding:4px 10px}
+.btns,.room-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btns{margin-top:12px}
+.room-row input{flex:1;min-width:160px;width:auto;text-align:left}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:9px 14px;border-radius:10px;cursor:pointer}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button.x{color:var(--bad)}
+button.pm{padding:8px 9px;font-weight:700}
+button:disabled{opacity:.4}
+h2{font-size:15px;margin:0 0 8px}
+label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
+.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--mut);max-height:220px;overflow:auto}
+.log li{padding:4px 0;border-bottom:1px dashed var(--line)}
+.note{font-size:12px;color:var(--mut);margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>🏆 Papan Skor <span style="font-size:12px;font-weight:600;color:var(--mut)">(Uji Coba)</span></h1>
+<div class="sub">
+  <span class="dot" id="dot"></span>
+  <span id="status">Menghubungkan…</span>
+  <span id="roomLbl"></span>
+  <span id="offlineLbl"></span>
+</div>
+
+<div class="card">
+  <label for="me">Nama Anda (tercatat di riwayat)</label>
+  <input class="me" id="me" placeholder="Ketik nama Anda" maxlength="30">
+</div>
+
+<div class="card">
+  <h2>Ruang Permainan</h2>
+  <div class="room-row">
+    <button type="button" class="p" id="copyRoom">Salin Link Ruang</button>
+    <input type="text" id="newRoomInput" placeholder="Nama ruang baru (mis. meja-malam)" maxlength="30">
+    <button type="button" id="goRoomBtn">Masuk Ruang</button>
+  </div>
+  <div class="note" id="roomNote">Gunakan huruf, angka, tanda hubung (-), atau garis bawah (_).</div>
+</div>
+
+<div class="card"><h2>Peringkat</h2><div class="rank" id="rank"></div></div>
+
+<div class="card">
+  <h2>Poin per putaran</h2>
+  <div class="wrap"><table id="tbl"></table></div>
+  <div class="btns">
+    <button class="p" id="addRound">+ Putaran</button>
+    <button id="delRound">− Putaran</button>
+    <button id="addP">+ Pemain</button>
+    <button id="delP">− Pemain</button>
+    <button class="x" id="reset">Reset</button>
+  </div>
+  <div class="note" id="note"></div>
+</div>
+
+<div class="card"><h2>Riwayat perubahan</h2><ul class="log" id="log"></ul></div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script>
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDIV8u876z-LN43vclasUZmK8i42a42-gQ",
+  authDomain: "perjokeran.firebaseapp.com",
+  databaseURL: "https://perjokeran-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "perjokeran",
+  storageBucket: "perjokeran.firebasestorage.app",
+  messagingSenderId: "259603173666",
+  appId: "1:259603173666:web:53fe126ccb5d640284557b"
+};
+
+const $ = id => document.getElementById(id);
+const DEF = () => ({players:["Pemain 1","Pemain 2","Pemain 3","Pemain 4"].map(n=>({name:n,s:[0]})),rounds:1,log:[]});
+const num = v => {const n=parseFloat(v);return isFinite(n)?n:0};
+const tot = p => p.s.reduce((a,b)=>a+num(b),0);
+const tm = () => new Date().toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+const cleanRoom = v => (v||"").trim().replace(/[^a-zA-Z0-9_-]/g,"").slice(0,30);
+
+let S = DEF(), ref = null, ME = "", pendingSync = false;
+try{ME=localStorage.getItem("ps_nama")||""}catch(e){}
+$("me").value = ME;
+$("me").onchange = () => {ME=$("me").value.trim();try{localStorage.setItem("ps_nama",ME)}catch(e){}};
+
+const room = cleanRoom(location.hash.slice(1)) || "utama";
+if (!location.hash.slice(1) || cleanRoom(location.hash.slice(1)) !== location.hash.slice(1)) {
+  history.replaceState(null, "", "#" + room);
+}
+$("roomLbl").textContent = "· Ruang: " + room;
+addEventListener("hashchange", () => location.reload());
+
+// Tombol Salin Link Ruang & Buat/Masuk Ruang Baru
+$("copyRoom").onclick = async () => {
+  const url = location.href;
+  try {
+    await navigator.clipboard.writeText(url);
+    const old = $("copyRoom").textContent;
+    $("copyRoom").textContent = "Link Tersalin!";
+    setTimeout(() => { $("copyRoom").textContent = old; }, 1800);
+  } catch (e) {
+    $("roomNote").textContent = "Salin manual tautan ini: " + url;
+  }
+};
+
+function goToRoom() {
+  const target = cleanRoom($("newRoomInput").value);
+  if (!target) {
+    $("roomNote").textContent = "Masukkan nama ruang yang valid (huruf/angka/-/_).";
+    return;
+  }
+  location.hash = "#" + target;
+}
+$("goRoomBtn").onclick = goToRoom;
+$("newRoomInput").onkeydown = e => { if (e.key === "Enter") goToRoom(); };
+
+// Simpan cache lokal per ruang agar tetap terbaca saat koneksi tidak stabil
+const cacheKey = "ps_cache_" + room;
+function saveCache(data) {
+  try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch (e) {}
+}
+function loadCache() {
+  try {
+    const raw = localStorage.getItem(cacheKey);
+    return raw ? norm(JSON.parse(raw)) : null;
+  } catch (e) { return null; }
+}
+
+function norm(d){
+  const o = Object.assign(DEF(), d||{});
+  o.players = Array.isArray(o.players)?o.players:Object.values(o.players||{});
+  o.players.forEach(p=>{p.name=p.name||"";p.s=Array.isArray(p.s)?p.s:Object.values(p.s||{});while(p.s.length<o.rounds)p.s.push(0)});
+  o.log = Array.isArray(o.log)?o.log:Object.values(o.log||{});
+  o.rounds = Math.max(1,o.rounds|0);
+  return o;
+}
+
+function mutate(fn,msg){
+  const entry = tm()+" · "+(ME||"Seseorang")+" — "+msg;
+  const apply = cur => {const c=norm(JSON.parse(JSON.stringify(cur||{})));fn(c);c.log=[entry].concat(c.log||[]).slice(0,40);return c};
+  if(!ref){S=apply(S);saveCache(S);render();return}
+  ref.transaction(cur=>apply(cur),(err)=>{if(err){$("status").textContent="Gagal menyimpan: "+err.message}});
+}
+
+function isEditingScoreOrName() {
+  const act = document.activeElement;
+  if (!act || !act.dataset || !act.dataset.k) return false;
+  return $("tbl").contains(act);
+}
+
+function render(){
+  const act = document.activeElement;
+  const key = act && act.dataset ? act.dataset.k : null;
+  const editingTable = isEditingScoreOrName();
+
+  // Peringkat & log tetap diperbarui agar selalu up-to-date
+  const order=S.players.map(p=>({n:p.name,t:tot(p)})).sort((a,b)=>b.t-a.t);
+  $("rank").innerHTML="";
+  order.forEach((o,i)=>{
+    const d=document.createElement("div");d.className="r"+(i===0&&o.t>0?" first":"");
+    d.innerHTML='<b class="n"></b><span class="nm"></span><span class="tt"></span>';
+    d.children[0].textContent=i+1;d.children[1].textContent=o.n;d.children[2].textContent=o.t;
+    $("rank").appendChild(d);
+  });
+
+  // Jika pengguna sedang mengetik di tabel, tunda render ulang tabel agar fokus & ketikan tidak terganggu
+  if (!editingTable) {
+    const t=$("tbl");t.innerHTML="";
+    let h="<tr><th>Pemain</th>";
+    for(let r=0;r<S.rounds;r++)h+="<th>R"+(r+1)+"</th>";
+    t.insertAdjacentHTML("beforeend",h+"<th>Total</th></tr>");
+    S.players.forEach((p,pi)=>{
+      const tr=document.createElement("tr");
+      let td=document.createElement("td");
+      const ni=document.createElement("input");ni.className="name";ni.value=p.name;ni.dataset.k="n"+pi;
+      ni.onchange=()=>{const old=p.name,nv=ni.value.trim()||old;mutate(c=>{c.players[pi].name=nv},"Nama “"+old+"” diubah menjadi “"+nv+"”")};
+      ni.onblur=()=>{if(pendingSync){pendingSync=false;render()}};
+      td.appendChild(ni);tr.appendChild(td);
+      for(let r=0;r<S.rounds;r++){
+        td=document.createElement("td");
+        const i=document.createElement("input");i.type="number";i.step="any";i.value=p.s[r]??0;i.dataset.k="s"+pi+"_"+r;
+        i.onfocus=()=>i.select();
+        const setVal=v=>{const o=p.s[r]??0;mutate(c=>{c.players[pi].s[r]=v},p.name+" putaran "+(r+1)+": "+o+" → "+v)};
+        i.onchange=()=>setVal(num(i.value));
+        i.onblur=()=>{if(pendingSync){pendingSync=false;render()}};
+        const b=document.createElement("button");b.className="pm";b.textContent="±";b.title="Balik plus/minus";
+        b.onclick=()=>{const n=-num(i.value);setVal(n===0?0:n)};
+        const w=document.createElement("div");w.className="cell";w.append(i,b);
+        td.appendChild(w);tr.appendChild(td);
+      }
+      td=document.createElement("td");td.className="tot";td.textContent=tot(p);tr.appendChild(td);
+      t.appendChild(tr);
+    });
+    if(key){const el=document.querySelector('[data-k="'+key+'"]');if(el)el.focus()}
+  } else {
+    pendingSync = true;
+  }
+
+  $("addP").disabled=S.players.length>=5;
+  $("delP").disabled=S.players.length<=4;
+  $("delRound").disabled=S.rounds<=1;
+  $("note").textContent=S.players.length+" pemain · "+S.rounds+" putaran · total dihitung otomatis" + (pendingSync ? " · pembaruan tabel menunggu selesai mengetik" : "");
+  $("log").innerHTML="";
+  (S.log||[]).forEach(x=>{const li=document.createElement("li");li.textContent=x;$("log").appendChild(li)});
+}
+
+$("addRound").onclick=()=>mutate(c=>{c.rounds++;c.players.forEach(p=>p.s[c.rounds-1]=0)},"Putaran ditambahkan");
+const sure=(id,fn)=>{const b=$(id),t=b.textContent;b.onclick=()=>{
+  if(b.dataset.a){clearTimeout(+b.dataset.a);delete b.dataset.a;b.textContent=t;fn();return}
+  b.textContent="Yakin? Ketuk lagi";b.dataset.a=setTimeout(()=>{delete b.dataset.a;b.textContent=t},3000)}};
+sure("delRound",()=>mutate(c=>{if(c.rounds>1){c.players.forEach(p=>p.s.length=c.rounds-1);c.rounds--}},"Putaran terakhir dihapus"));
+$("addP").onclick=()=>mutate(c=>{if(c.players.length<5)c.players.push({name:"Pemain "+(c.players.length+1),s:Array(c.rounds).fill(0)})},"Pemain ditambahkan");
+sure("delP",()=>mutate(c=>{if(c.players.length>4)c.players.pop()},"Pemain terakhir dihapus"));
+sure("reset",()=>mutate(c=>{const l=c.log;Object.assign(c,DEF());c.log=l},"Papan skor direset"));
+
+// Muat cache lokal dulu jika ada agar tampilan langsung siap
+const cached = loadCache();
+if (cached) S = cached;
+render();
+
+// Indikator status online/offline peramban
+function updateNetBadge() {
+  $("offlineLbl").textContent = navigator.onLine ? "" : "· Mode Offline (cache lokal)";
+}
+updateNetBadge();
+addEventListener("online", updateNetBadge);
+addEventListener("offline", updateNetBadge);
+
+// PWA Ringan (Manifest & Service Worker dinamis tanpa file eksternal)
+(function setupLightPWA() {
+  try {
+    const manifest = {
+      name: "Papan Skor",
+      short_name: "Papan Skor",
+      start_url: location.href,
+      display: "standalone",
+      background_color: "#161615",
+      theme_color: "#2f6fed"
+    };
+    const mBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+    const mLink = document.createElement("link");
+    mLink.rel = "manifest";
+    mLink.href = URL.createObjectURL(mBlob);
+    document.head.appendChild(mLink);
+
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      const swCode = `
+        const CACHE = "papan-skor-v1";
+        self.addEventListener("install", e => {
+          e.waitUntil(caches.open(CACHE).then(c => c.addAll([self.registration.scope])));
+          self.skipWaiting();
+        });
+        self.addEventListener("fetch", e => {
+          if (e.request.method !== "GET") return;
+          e.respondWith(
+            fetch(e.request).then(res => {
+              const copy = res.clone();
+              caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
+              return res;
+            }).catch(() => caches.match(e.request))
+          );
+        });
+      `;
+      const swBlob = new Blob([swCode], { type: "application/javascript" });
+      navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+    }
+  } catch (e) {}
+})();
+
+async function connectFirebase() {
+  try {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    await firebase.auth().signInAnonymously();
+
+    ref = firebase.database().ref("papanSkor/" + room);
+
+    ref.on("value", snap => {
+      S = norm(snap.val());
+      saveCache(S);
+      $("dot").classList.add("on");
+      $("status").textContent = "Langsung tersinkron di semua ponsel";
+      render();
+    }, err => {
+      $("status").textContent = "Gagal terhubung: " + err.message;
+    });
+  } catch (e) {
+    $("status").textContent = "Gagal terhubung: " + e.message;
+  }
+}
+
+connectFirebase();
+</script>
+</body>
+</html>
