@@ -24,6 +24,10 @@ h1{font-size:22px;margin:0 0 6px}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--mut);flex-shrink:0}.dot.on{background:var(--ok)}
 
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px}
+.rank-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.rank-head h2{margin:0}
+.target-pill{font-size:12.5px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--mut);font-weight:600}
+.target-pill.done{border-color:var(--ok);color:var(--ok);background:rgba(31,157,85,.1)}
 .rank{display:grid;gap:8px}
 .r{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--line)}
 .r b.n{width:26px;height:26px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:13px;flex-shrink:0}
@@ -52,13 +56,14 @@ input:focus{outline:2px solid var(--acc);border-color:transparent}
 input:disabled{opacity:.65;cursor:not-allowed}
 .cell{display:flex;gap:4px;align-items:center}
 td.tot{font-weight:700;font-size:17px;padding:4px 10px}
-.btns,.room-row,.auth-row,.pin-change-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btns,.room-row,.auth-row,.pin-change-row,.target-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .btns{margin-top:12px}
 .auth-row input.editor-name{flex:1;min-width:165px;width:auto;text-align:left}
 .auth-row input.pin-in{width:130px;text-align:center;letter-spacing:2px;font-weight:600}
 .room-row input,.pin-change-row input{flex:1;min-width:150px;width:auto;text-align:left}
 .pin-change-row input.pin-in{max-width:160px;text-align:center;letter-spacing:2px;font-weight:600}
-.pin-change-row{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.target-row input.target-in{width:120px;text-align:center;font-weight:600}
+.pin-change-row,.target-row{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
 .active-editor{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--tx);min-height:40px;padding:9px 14px;border-radius:10px;cursor:pointer;touch-action:manipulation}
 button.p{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -66,6 +71,7 @@ button.x{color:var(--bad)}
 button.pm{min-width:38px;min-height:40px;padding:8px 10px;font-weight:700}
 button:disabled{opacity:.4;cursor:not-allowed}
 h2{font-size:15px;margin:0 0 8px}
+h3{font-size:13.5px;margin:14px 0 6px;color:var(--tx)}
 label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap}
 .tab-btn{font-size:14px;font-weight:600;min-height:40px;padding:8px 14px}
@@ -74,7 +80,11 @@ label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
 .panel-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
 .panel-top h2{margin:0}
 .hide-btn{min-height:36px;padding:6px 12px;font-size:12.5px;color:var(--mut)}
-.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--mut);max-height:220px;overflow:auto}
+.archive-list{display:grid;gap:8px;max-height:240px;overflow:auto}
+.archive-item{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);font-size:13px}
+.archive-meta{font-size:12px;color:var(--mut);margin-bottom:4px}
+.archive-scores{font-weight:600;color:var(--tx);word-break:break-word}
+.log{list-style:none;margin:0;padding:0;font-size:13px;color:var(--mut);max-height:200px;overflow:auto}
 .log li{padding:4px 0;border-bottom:1px dashed var(--line)}
 .note{font-size:12px;color:var(--mut);margin-top:8px}
 .note.err{color:var(--bad)}
@@ -108,7 +118,13 @@ label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
   <div class="note" id="gateNote">Isi nama Anda dan masukkan kode PIN untuk membuka mode edit.</div>
 </div>
 
-<div class="card"><h2>Peringkat</h2><div class="rank" id="rank"></div></div>
+<div class="card">
+  <div class="rank-head">
+    <h2>Peringkat</h2>
+    <span class="target-pill" id="targetStatus">Target: 1000 poin</span>
+  </div>
+  <div class="rank" id="rank"></div>
+</div>
 
 <div class="card">
   <h2>Poin per putaran</h2>
@@ -118,7 +134,7 @@ label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
     <button id="delRound">− Putaran</button>
     <button id="addP">+ Pemain</button>
     <button id="delP">− Pemain</button>
-    <button class="x" id="reset">Reset</button>
+    <button class="x" id="reset">Arsipkan &amp; Reset</button>
   </div>
   <div class="note" id="note"></div>
 </div>
@@ -126,7 +142,7 @@ label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
 <div class="card">
   <div class="tabs" role="tablist">
     <button type="button" class="tab-btn" id="tabRoom" role="tab" aria-selected="false">Ruang Permainan</button>
-    <button type="button" class="tab-btn" id="tabLog" role="tab" aria-selected="false">Riwayat Perubahan</button>
+    <button type="button" class="tab-btn" id="tabLog" role="tab" aria-selected="false">Riwayat &amp; Arsip</button>
   </div>
 
   <div class="tab-panel" id="panelRoom" hidden>
@@ -141,6 +157,12 @@ label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
     </div>
     <div class="note" id="roomNote">Gunakan huruf, angka, tanda hubung (-), atau garis bawah (_).</div>
 
+    <div class="target-row">
+      <input type="number" class="target-in" id="targetInput" min="1" step="1" placeholder="1000">
+      <button type="button" id="saveTargetBtn">Simpan Target Poin</button>
+    </div>
+    <div class="note" id="targetNote">Target batas poin kemenangan saat ini: <strong id="targetHint">1000</strong> poin.</div>
+
     <div class="pin-change-row" id="adminPinBox" hidden>
       <input type="text" class="pin-in" id="setPinInput" placeholder="PIN baru" maxlength="20" autocomplete="off">
       <button type="button" id="savePinBtn">Ganti PIN Ruang</button>
@@ -150,9 +172,12 @@ label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
 
   <div class="tab-panel" id="panelLog" hidden>
     <div class="panel-top">
-      <h2>Riwayat perubahan</h2>
+      <h2>Arsip sesi &amp; riwayat perubahan</h2>
       <button type="button" class="hide-btn" data-close-tab="log">Sembunyikan</button>
     </div>
+    <h3>Arsip Sesi Sebelum Reset</h3>
+    <div class="archive-list" id="archive"></div>
+    <h3>Riwayat Perubahan</h3>
     <ul class="log" id="log"></ul>
   </div>
 </div>
@@ -173,10 +198,17 @@ const FIREBASE_CONFIG = {
 };
 const DEFAULT_EDITOR_PIN = "1234";
 const DEFAULT_MASTER_PIN = "9999";
+const DEFAULT_TARGET = 1000;
 const LAST_ROOM_KEY = "ps_last_room";
 
 const $ = id => document.getElementById(id);
-const DEF = () => ({players:["Pemain 1","Pemain 2","Pemain 3","Pemain 4"].map(n=>({name:n,s:[0]})),rounds:1,log:[]});
+const DEF = () => ({
+  players:["Pemain 1","Pemain 2","Pemain 3","Pemain 4"].map(n=>({name:n,s:[0]})),
+  rounds:1,
+  target:DEFAULT_TARGET,
+  archive:[],
+  log:[]
+});
 const num = v => {const n=parseFloat(v);return isFinite(n)?n:0};
 const tot = p => p.s.reduce((a,b)=>a+num(b),0);
 const tm = () => new Date().toLocaleString("id-ID",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"});
@@ -326,6 +358,8 @@ function updateEditStateUI(message, tone) {
   $("addP").disabled = !canEdit || S.players.length >= 5;
   $("delP").disabled = !canEdit || S.players.length <= 4;
   $("reset").disabled = !canEdit;
+  $("targetInput").disabled = !canEdit;
+  $("saveTargetBtn").disabled = !canEdit;
 }
 
 $("unlockBtn").onclick = () => {
@@ -393,6 +427,18 @@ $("savePinBtn").onclick = () => {
   $("pinNote").className = "note ok";
 };
 
+$("saveTargetBtn").onclick = () => {
+  if (!isEditorUnlocked()) {
+    updateEditStateUI("Aksi ditolak: buka Mode Editor dengan nama dan PIN dulu.", "err");
+    return;
+  }
+  const nextTarget = Math.max(1, Math.round(num($("targetInput").value)));
+  mutate(c => { c.target = nextTarget; }, "Target poin diubah menjadi " + nextTarget);
+  $("targetNote").innerHTML = 'Target batas poin kemenangan saat ini: <strong id="targetHint"></strong> poin (tersimpan).';
+  $("targetHint").textContent = nextTarget;
+  $("targetNote").className = "note ok";
+};
+
 $("copyRoom").onclick = async () => {
   const url = location.href;
   try {
@@ -429,12 +475,33 @@ function loadCache() {
 }
 
 function norm(d){
-  const o = Object.assign(DEF(), d||{});
+  const base = DEF();
+  const o = Object.assign(base, d||{});
   o.players = Array.isArray(o.players)?o.players:Object.values(o.players||{});
+  if (!o.players.length) o.players = base.players;
   o.players.forEach(p=>{p.name=p.name||"";p.s=Array.isArray(p.s)?p.s:Object.values(p.s||{});while(p.s.length<o.rounds)p.s.push(0)});
   o.log = Array.isArray(o.log)?o.log:Object.values(o.log||{});
+  o.archive = Array.isArray(o.archive)?o.archive:Object.values(o.archive||{});
   o.rounds = Math.max(1,o.rounds|0);
+  const parsedTarget = parseInt(o.target, 10);
+  o.target = (isFinite(parsedTarget) && parsedTarget > 0) ? parsedTarget : DEFAULT_TARGET;
   return o;
+}
+
+function createSessionSnapshot(stateObj, actorName) {
+  const ranked = stateObj.players
+    .map(p => ({ n: p.name || "Pemain", t: tot(p) }))
+    .sort((a, b) => b.t - a.t);
+  const summary = ranked
+    .map((item, idx) => "#" + (idx + 1) + " " + item.n + " (" + item.t + ")")
+    .join(" · ");
+  return {
+    time: tm(),
+    by: actorName || "Seseorang",
+    rounds: stateObj.rounds,
+    target: stateObj.target,
+    summary
+  };
 }
 
 function mutate(fn,msg){
@@ -442,7 +509,8 @@ function mutate(fn,msg){
     updateEditStateUI("Aksi ditolak: isi nama dan PIN di kartu Akses Edit untuk membuka mode edit.", "err");
     return;
   }
-  const entry = tm()+" · "+(ME||"Seseorang")+" — "+msg;
+  const actor = ME || "Seseorang";
+  const entry = tm()+" · "+actor+" — "+msg;
   const apply = cur => {const c=norm(JSON.parse(JSON.stringify(cur||{})));fn(c);c.log=[entry].concat(c.log||[]).slice(0,40);return c};
   if(!ref){S=apply(S);saveCache(S);render();return}
   ref.transaction(cur=>apply(cur),(err)=>{if(err){$("status").textContent="Gagal menyimpan: "+err.message}});
@@ -478,7 +546,20 @@ function render(){
   const addedRound = S.rounds > prevRounds;
   prevRounds = S.rounds;
 
+  if (document.activeElement !== $("targetInput")) {
+    $("targetInput").value = S.target;
+  }
+  $("targetHint").textContent = S.target;
+
   const order=S.players.map(p=>({n:p.name,t:tot(p)})).sort((a,b)=>b.t-a.t);
+  const topScore = order.length ? order[0].t : 0;
+  const targetReached = topScore >= S.target;
+  const pill = $("targetStatus");
+  pill.className = "target-pill" + (targetReached ? " done" : "");
+  pill.textContent = targetReached
+    ? "Target " + S.target + " tercapai (" + (order[0]?.n || "-") + " · " + topScore + ")"
+    : "Target: " + S.target + " poin";
+
   $("rank").innerHTML="";
   order.forEach((o,i)=>{
     const d=document.createElement("div");d.className="r"+(i===0&&pointsActive?" first":"");
@@ -537,8 +618,32 @@ function render(){
   $("delP").disabled = !canEdit || S.players.length <= 4;
   $("delRound").disabled = !canEdit || S.rounds <= 1;
   $("reset").disabled = !canEdit;
+  $("targetInput").disabled = !canEdit;
+  $("saveTargetBtn").disabled = !canEdit;
 
-  $("note").textContent=S.players.length+" pemain · "+S.rounds+" putaran · total dihitung otomatis" + (!canEdit ? " · mode lihat (isi nama & PIN untuk mengedit)" : "") + (pendingSync ? " · pembaruan tabel menunggu selesai mengetik" : "");
+  $("note").textContent=S.players.length+" pemain · "+S.rounds+" putaran · target "+S.target+" poin" + (!canEdit ? " · mode lihat (isi nama & PIN untuk mengedit)" : "") + (pendingSync ? " · pembaruan tabel menunggu selesai mengetik" : "");
+
+  $("archive").innerHTML="";
+  if (!S.archive.length) {
+    const empty=document.createElement("div");
+    empty.className="note";
+    empty.textContent="Belum ada sesi yang diarsipkan. Menekan Arsipkan & Reset akan menyimpan rekap sesi ke sini.";
+    $("archive").appendChild(empty);
+  } else {
+    S.archive.forEach(item=>{
+      const box=document.createElement("div");
+      box.className="archive-item";
+      const meta=document.createElement("div");
+      meta.className="archive-meta";
+      meta.textContent=(item.time||"")+" · "+item.rounds+" putaran · target "+item.target+" · oleh "+(item.by||"Seseorang");
+      const sc=document.createElement("div");
+      sc.className="archive-scores";
+      sc.textContent=item.summary||"";
+      box.append(meta,sc);
+      $("archive").appendChild(box);
+    });
+  }
+
   $("log").innerHTML="";
   (S.log||[]).forEach(x=>{const li=document.createElement("li");li.textContent=x;$("log").appendChild(li)});
 }
@@ -554,7 +659,20 @@ const sure=(id,fn)=>{const b=$(id),t=b.textContent;b.onclick=()=>{
 sure("delRound",()=>mutate(c=>{if(c.rounds>1){c.players.forEach(p=>p.s.length=c.rounds-1);c.rounds--}},"Putaran terakhir dihapus"));
 $("addP").onclick=()=>mutate(c=>{if(c.players.length<5)c.players.push({name:"Pemain "+(c.players.length+1),s:Array(c.rounds).fill(0)})},"Pemain ditambahkan");
 sure("delP",()=>mutate(c=>{if(c.players.length>4)c.players.pop()},"Pemain terakhir dihapus"));
-sure("reset",()=>mutate(c=>{const l=c.log;Object.assign(c,DEF());c.log=l},"Papan skor direset"));
+sure("reset",()=>mutate(c=>{
+  const actor = ME || "Seseorang";
+  const snap = createSessionSnapshot(c, actor);
+  const oldNames = c.players.map(p => p.name);
+  const oldTarget = c.target || DEFAULT_TARGET;
+  const oldLog = c.log || [];
+  const oldArchive = c.archive || [];
+  const next = DEF();
+  next.target = oldTarget;
+  next.players = oldNames.map(n => ({ name: n, s: [0] }));
+  next.archive = hasAnyPointsInput() ? [snap].concat(oldArchive).slice(0, 20) : oldArchive.slice(0, 20);
+  next.log = oldLog;
+  Object.assign(c, next);
+},"Sesi diarsipkan dan papan skor direset"));
 
 const cached = loadCache();
 if (cached) { S = cached; prevRounds = S.rounds; }
