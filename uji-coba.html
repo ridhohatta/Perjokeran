@@ -19,6 +19,7 @@ h1{font-size:22px;margin:0 0 6px}
 .status-chip.room{font-weight:600;color:var(--tx)}
 .status-chip.lock{border-color:var(--gold);color:var(--gold);font-weight:600}
 .status-chip.edit{border-color:var(--ok);color:var(--ok);font-weight:600}
+.status-chip.admin{border-color:var(--acc);color:var(--acc);font-weight:600}
 .status-chip.offline{border-color:var(--bad);color:var(--bad)}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--mut);flex-shrink:0}.dot.on{background:var(--ok)}
 
@@ -101,7 +102,7 @@ label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
     </div>
   </div>
   <div id="unlockedBar" class="active-editor" hidden>
-    <div>Mengedit sebagai: <strong id="activeEditorName">-</strong></div>
+    <div>Mengedit sebagai: <strong id="activeEditorName">-</strong> <span id="adminBadgeText"></span></div>
     <button type="button" id="lockBtn">Kunci Edit</button>
   </div>
   <div class="note" id="gateNote">Isi nama Anda dan masukkan kode PIN untuk membuka mode edit.</div>
@@ -140,11 +141,11 @@ label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
     </div>
     <div class="note" id="roomNote">Gunakan huruf, angka, tanda hubung (-), atau garis bawah (_).</div>
 
-    <div class="pin-change-row">
+    <div class="pin-change-row" id="adminPinBox" hidden>
       <input type="text" class="pin-in" id="setPinInput" placeholder="PIN baru" maxlength="20" autocomplete="off">
       <button type="button" id="savePinBtn">Ganti PIN Ruang</button>
     </div>
-    <div class="note" id="pinNote">PIN editor aktif ruang ini: <strong id="pinHint">1234</strong>.</div>
+    <div class="note" id="pinNote">Penggantian PIN ruang hanya tersedia untuk PIN Master Admin.</div>
   </div>
 
   <div class="tab-panel" id="panelLog" hidden>
@@ -170,7 +171,8 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "259603173666",
   appId: "1:259603173666:web:53fe126ccb5d640284557b"
 };
-const DEFAULT_PIN = "1234";
+const DEFAULT_EDITOR_PIN = "1234";
+const DEFAULT_MASTER_PIN = "9999";
 
 const $ = id => document.getElementById(id);
 const DEF = () => ({players:["Pemain 1","Pemain 2","Pemain 3","Pemain 4"].map(n=>({name:n,s:[0]})),rounds:1,log:[]});
@@ -214,15 +216,16 @@ if (!location.hash.slice(1) || cleanRoom(location.hash.slice(1)) !== location.ha
 $("roomLbl").textContent = "Ruang: " + room;
 addEventListener("hashchange", () => location.reload());
 
-// Pengaturan Kode PIN Editor per ruang
+// Pengaturan PIN Editor & PIN Master Admin per ruang
 const pinStorageKey = "ps_pin_" + room;
-const authStorageKey = "ps_can_edit_" + room;
+const masterPinStorageKey = "ps_master_pin_" + room;
+const authStorageKey = "ps_auth_role_" + room;
 
 function getRoomPin() {
   try {
-    return localStorage.getItem(pinStorageKey) || DEFAULT_PIN;
+    return localStorage.getItem(pinStorageKey) || DEFAULT_EDITOR_PIN;
   } catch (e) {
-    return DEFAULT_PIN;
+    return DEFAULT_EDITOR_PIN;
   }
 }
 function setRoomPin(newPin) {
@@ -230,33 +233,67 @@ function setRoomPin(newPin) {
     localStorage.setItem(pinStorageKey, newPin);
   } catch (e) {}
 }
-function isEditorUnlocked() {
+function getMasterPin() {
   try {
-    return sessionStorage.getItem(authStorageKey) === getRoomPin();
+    return localStorage.getItem(masterPinStorageKey) || DEFAULT_MASTER_PIN;
   } catch (e) {
-    return false;
+    return DEFAULT_MASTER_PIN;
   }
 }
-function setEditorUnlocked(flag) {
+function getAuthRole() {
   try {
-    if (flag) {
-      sessionStorage.setItem(authStorageKey, getRoomPin());
+    const role = sessionStorage.getItem(authStorageKey);
+    if (role === "admin") return "admin";
+    if (role === "editor") return "editor";
+    return null;
+  } catch (e) {
+    return null;
+  }
+}
+function setAuthRole(role) {
+  try {
+    if (role) {
+      sessionStorage.setItem(authStorageKey, role);
     } else {
       sessionStorage.removeItem(authStorageKey);
     }
   } catch (e) {}
 }
+function isEditorUnlocked() {
+  const role = getAuthRole();
+  return role === "editor" || role === "admin";
+}
+function isMasterAdminUnlocked() {
+  return getAuthRole() === "admin";
+}
 
 function updateEditStateUI(message, tone) {
-  const canEdit = isEditorUnlocked();
+  const role = getAuthRole();
+  const canEdit = role === "editor" || role === "admin";
+  const isAdmin = role === "admin";
+
   const badge = $("editModeLbl");
-  badge.textContent = canEdit ? "Mode Editor Aktif" : "Mode Lihat (PIN Terkunci)";
-  badge.className = "status-chip " + (canEdit ? "edit" : "lock");
+  if (isAdmin) {
+    badge.textContent = "Mode Master Admin";
+    badge.className = "status-chip admin";
+  } else if (canEdit) {
+    badge.textContent = "Mode Editor Aktif";
+    badge.className = "status-chip edit";
+  } else {
+    badge.textContent = "Mode Lihat (PIN Terkunci)";
+    badge.className = "status-chip lock";
+  }
 
   $("unlockForm").hidden = canEdit;
   $("unlockedBar").hidden = !canEdit;
   $("activeEditorName").textContent = ME || "Seseorang";
-  $("pinHint").textContent = getRoomPin();
+  $("adminBadgeText").textContent = isAdmin ? "· Master Admin" : "";
+
+  $("adminPinBox").hidden = !isAdmin;
+  $("pinNote").textContent = isAdmin
+    ? "Akses Master Admin aktif: Anda dapat mengganti PIN editor ruang ini."
+    : "Penggantian PIN ruang hanya tersedia untuk PIN Master Admin.";
+  $("pinNote").className = "note";
 
   if (message) {
     $("gateNote").textContent = message;
@@ -290,32 +327,41 @@ $("unlockBtn").onclick = () => {
 
   if (!enteredPin) {
     $("pinUnlockInput").focus();
-    updateEditStateUI("Masukkan kode PIN editor.", "err");
-    return;
-  }
-  if (enteredPin !== getRoomPin()) {
-    $("pinUnlockInput").focus();
-    updateEditStateUI("Kode PIN salah. Coba lagi.", "err");
+    updateEditStateUI("Masukkan kode PIN editor atau PIN Master Admin.", "err");
     return;
   }
 
-  setEditorUnlocked(true);
-  $("pinUnlockInput").value = "";
-  updateEditStateUI("Mode editor dibuka untuk " + ME + ".", "ok");
-  render();
+  if (enteredPin === getMasterPin()) {
+    setAuthRole("admin");
+    $("pinUnlockInput").value = "";
+    updateEditStateUI("Mode Master Admin dibuka untuk " + ME + ".", "ok");
+    render();
+    return;
+  }
+
+  if (enteredPin === getRoomPin()) {
+    setAuthRole("editor");
+    $("pinUnlockInput").value = "";
+    updateEditStateUI("Mode editor dibuka untuk " + ME + ".", "ok");
+    render();
+    return;
+  }
+
+  $("pinUnlockInput").focus();
+  updateEditStateUI("Kode PIN salah. Coba lagi.", "err");
 };
 $("me").onkeydown = e => { if (e.key === "Enter") $("pinUnlockInput").focus(); };
 $("pinUnlockInput").onkeydown = e => { if (e.key === "Enter") $("unlockBtn").click(); };
 
 $("lockBtn").onclick = () => {
-  setEditorUnlocked(false);
+  setAuthRole(null);
   updateEditStateUI("Mode editor dikunci kembali.", "");
   render();
 };
 
 $("savePinBtn").onclick = () => {
-  if (!isEditorUnlocked()) {
-    $("pinNote").textContent = "Buka Mode Editor dengan nama dan PIN aktif dulu sebelum mengganti PIN.";
+  if (!isMasterAdminUnlocked()) {
+    $("pinNote").textContent = "Aksi ditolak: hanya PIN Master Admin yang boleh mengganti PIN ruang.";
     $("pinNote").className = "note err";
     return;
   }
@@ -326,11 +372,8 @@ $("savePinBtn").onclick = () => {
     return;
   }
   setRoomPin(nextPin);
-  setEditorUnlocked(true);
   $("setPinInput").value = "";
-  $("pinHint").textContent = nextPin;
-  $("pinNote").innerHTML = 'PIN editor aktif ruang ini: <strong id="pinHint"></strong> (berhasil diperbarui).';
-  $("pinHint").textContent = nextPin;
+  $("pinNote").textContent = "PIN editor ruang berhasil diperbarui.";
   $("pinNote").className = "note ok";
 };
 
