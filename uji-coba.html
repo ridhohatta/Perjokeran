@@ -179,20 +179,30 @@ function isEditingScoreOrName() {
   return $("tbl").contains(act);
 }
 
-const RANK_ICONS = ["👑", "🥈", "🥉", "4", "5"];
+function hasAnyPointsInput() {
+  return S.players.some(p => (p.s || []).some(val => num(val) !== 0));
+}
+
+function getRankIcon(index, totalCount, pointsActive) {
+  if (!pointsActive) return "";
+  if (index === 0) return "👑";
+  if (index === totalCount - 1 && totalCount > 1) return "🤡";
+  return "";
+}
 
 function render(){
   const act = document.activeElement;
   const key = act && act.dataset ? act.dataset.k : null;
   const editingTable = isEditingScoreOrName();
+  const pointsActive = hasAnyPointsInput();
 
   const order=S.players.map(p=>({n:p.name,t:tot(p)})).sort((a,b)=>b.t-a.t);
   $("rank").innerHTML="";
   order.forEach((o,i)=>{
-    const d=document.createElement("div");d.className="r"+(i===0&&o.t>0?" first":"");
-    const badgeVal = (o.t > 0 && RANK_ICONS[i]) ? RANK_ICONS[i] : (i + 1);
+    const d=document.createElement("div");d.className="r"+(i===0&&pointsActive?" first":"");
+    const icon = getRankIcon(i, order.length, pointsActive);
     d.innerHTML='<b class="n"></b><span class="nm"></span><span class="tt"></span>';
-    d.children[0].textContent=badgeVal;d.children[1].textContent=o.n;d.children[2].textContent=o.t;
+    d.children[0].textContent=icon;d.children[1].textContent=o.n;d.children[2].textContent=o.t;
     $("rank").appendChild(d);
   });
 
