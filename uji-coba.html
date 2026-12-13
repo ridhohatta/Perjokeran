@@ -47,16 +47,18 @@ th:first-child,td:first-child{position:sticky;left:0;background:var(--card);z-in
 /* Area sentuh input & tombol */
 input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 8px;min-height:40px;width:68px;text-align:center}
 input.name{width:114px;text-align:left;font-weight:600}
-input.me{width:100%;min-height:42px;padding:10px 12px;text-align:left}
 input:focus{outline:2px solid var(--acc);border-color:transparent}
 input:disabled{opacity:.65;cursor:not-allowed}
 .cell{display:flex;gap:4px;align-items:center}
 td.tot{font-weight:700;font-size:17px;padding:4px 10px}
-.btns,.room-row,.pin-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btns,.room-row,.auth-row,.pin-change-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .btns{margin-top:12px}
-.pin-row{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
-.room-row input,.pin-row input{flex:1;min-width:150px;width:auto;text-align:left}
-.pin-row input.pin-in{max-width:160px;text-align:center;letter-spacing:2px;font-weight:600}
+.auth-row input.editor-name{flex:1;min-width:165px;width:auto;text-align:left}
+.auth-row input.pin-in{width:130px;text-align:center;letter-spacing:2px;font-weight:600}
+.room-row input,.pin-change-row input{flex:1;min-width:150px;width:auto;text-align:left}
+.pin-change-row input.pin-in{max-width:160px;text-align:center;letter-spacing:2px;font-weight:600}
+.pin-change-row{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.active-editor{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--tx);min-height:40px;padding:9px 14px;border-radius:10px;cursor:pointer;touch-action:manipulation}
 button.p{background:var(--acc);border-color:var(--acc);color:#fff}
 button.x{color:var(--bad)}
@@ -88,9 +90,21 @@ label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
   <span class="status-chip offline" id="offlineLbl" hidden>Mode Offline (cache lokal)</span>
 </div>
 
-<div class="card">
-  <label for="me">Nama Anda (tercatat di riwayat)</label>
-  <input class="me" id="me" placeholder="Ketik nama Anda" maxlength="30">
+<!-- Kartu pembuka mode edit: wajib isi nama lalu PIN -->
+<div class="card" id="editGateCard">
+  <h2>Akses Edit (Nama &amp; PIN)</h2>
+  <div id="unlockForm">
+    <div class="auth-row">
+      <input type="text" class="editor-name" id="me" placeholder="Nama Anda (untuk riwayat)" maxlength="30">
+      <input type="password" class="pin-in" id="pinUnlockInput" placeholder="Kode PIN" maxlength="20" autocomplete="off">
+      <button type="button" class="p" id="unlockBtn">Buka Edit</button>
+    </div>
+  </div>
+  <div id="unlockedBar" class="active-editor" hidden>
+    <div>Mengedit sebagai: <strong id="activeEditorName">-</strong></div>
+    <button type="button" id="lockBtn">Kunci Edit</button>
+  </div>
+  <div class="note" id="gateNote">Isi nama Anda dan masukkan kode PIN untuk membuka mode edit.</div>
 </div>
 
 <div class="card"><h2>Peringkat</h2><div class="rank" id="rank"></div></div>
@@ -126,14 +140,11 @@ label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
     </div>
     <div class="note" id="roomNote">Gunakan huruf, angka, tanda hubung (-), atau garis bawah (_).</div>
 
-    <div class="pin-row">
-      <input type="password" class="pin-in" id="pinUnlockInput" placeholder="Kode PIN" maxlength="20" autocomplete="off">
-      <button type="button" class="p" id="unlockBtn">Buka Edit</button>
-      <button type="button" id="lockBtn" hidden>Kunci Edit</button>
-      <input type="text" class="pin-in" id="setPinInput" placeholder="Atur PIN baru" maxlength="20" autocomplete="off">
-      <button type="button" id="savePinBtn">Simpan PIN</button>
+    <div class="pin-change-row">
+      <input type="text" class="pin-in" id="setPinInput" placeholder="PIN baru" maxlength="20" autocomplete="off">
+      <button type="button" id="savePinBtn">Ganti PIN Ruang</button>
     </div>
-    <div class="note" id="pinNote">PIN editor default ruang ini: <strong id="pinHint">1234</strong>. Masukkan PIN untuk mengedit skor, putaran, atau pemain.</div>
+    <div class="note" id="pinNote">PIN editor aktif ruang ini: <strong id="pinHint">1234</strong>.</div>
   </div>
 
   <div class="tab-panel" id="panelLog" hidden>
@@ -171,7 +182,11 @@ const cleanRoom = v => (v||"").trim().replace(/[^a-zA-Z0-9_-]/g,"").slice(0,30);
 let S = DEF(), ref = null, ME = "", pendingSync = false, activeTab = null, prevRounds = S.rounds;
 try{ME=localStorage.getItem("ps_nama")||""}catch(e){}
 $("me").value = ME;
-$("me").onchange = () => {ME=$("me").value.trim();try{localStorage.setItem("ps_nama",ME)}catch(e){}};
+$("me").onchange = () => {
+  ME = $("me").value.trim();
+  $("me").value = ME;
+  try{localStorage.setItem("ps_nama",ME)}catch(e){}
+};
 
 function setActiveTab(tabName) {
   activeTab = (activeTab === tabName) ? null : tabName;
@@ -238,17 +253,19 @@ function updateEditStateUI(message, tone) {
   badge.textContent = canEdit ? "Mode Editor Aktif" : "Mode Lihat (PIN Terkunci)";
   badge.className = "status-chip " + (canEdit ? "edit" : "lock");
 
-  $("unlockBtn").hidden = canEdit;
-  $("lockBtn").hidden = !canEdit;
+  $("unlockForm").hidden = canEdit;
+  $("unlockedBar").hidden = !canEdit;
+  $("activeEditorName").textContent = ME || "Seseorang";
   $("pinHint").textContent = getRoomPin();
 
   if (message) {
-    $("pinNote").textContent = message;
-    $("pinNote").className = "note" + (tone ? " " + tone : "");
+    $("gateNote").textContent = message;
+    $("gateNote").className = "note" + (tone ? " " + tone : "");
   } else {
-    $("pinNote").innerHTML = 'PIN editor ruang ini: <strong id="pinHint"></strong>. ' + (canEdit ? 'Anda dapat mengedit skor, putaran, dan pemain.' : 'Masukkan PIN untuk mengedit skor, putaran, atau pemain.');
-    $("pinHint").textContent = getRoomPin();
-    $("pinNote").className = "note";
+    $("gateNote").textContent = canEdit
+      ? "Mode editor terbuka. Setiap perubahan akan mencatat nama Anda di riwayat."
+      : "Masukkan nama Anda terlebih dahulu, lalu ketik kode PIN untuk membuka mode edit.";
+    $("gateNote").className = "note";
   }
 
   $("addRound").disabled = !canEdit;
@@ -259,42 +276,62 @@ function updateEditStateUI(message, tone) {
 }
 
 $("unlockBtn").onclick = () => {
-  const entered = $("pinUnlockInput").value.trim();
-  if (!entered) {
-    updateEditStateUI("Masukkan kode PIN terlebih dahulu.", "err");
+  const nameVal = $("me").value.trim();
+  const enteredPin = $("pinUnlockInput").value.trim();
+
+  if (!nameVal) {
+    $("me").focus();
+    updateEditStateUI("Masukkan nama Anda terlebih dahulu sebelum memasukkan PIN.", "err");
     return;
   }
-  if (entered === getRoomPin()) {
-    setEditorUnlocked(true);
-    $("pinUnlockInput").value = "";
-    updateEditStateUI("PIN benar. Mode editor diaktifkan untuk perangkat ini.", "ok");
-    render();
-  } else {
-    updateEditStateUI("Kode PIN salah. Coba lagi.", "err");
+  ME = nameVal;
+  $("me").value = ME;
+  try{localStorage.setItem("ps_nama",ME)}catch(e){}
+
+  if (!enteredPin) {
+    $("pinUnlockInput").focus();
+    updateEditStateUI("Masukkan kode PIN editor.", "err");
+    return;
   }
+  if (enteredPin !== getRoomPin()) {
+    $("pinUnlockInput").focus();
+    updateEditStateUI("Kode PIN salah. Coba lagi.", "err");
+    return;
+  }
+
+  setEditorUnlocked(true);
+  $("pinUnlockInput").value = "";
+  updateEditStateUI("Mode editor dibuka untuk " + ME + ".", "ok");
+  render();
 };
+$("me").onkeydown = e => { if (e.key === "Enter") $("pinUnlockInput").focus(); };
 $("pinUnlockInput").onkeydown = e => { if (e.key === "Enter") $("unlockBtn").click(); };
 
 $("lockBtn").onclick = () => {
   setEditorUnlocked(false);
-  updateEditStateUI("Mode editor dikunci kembali (Mode Lihat).", "");
+  updateEditStateUI("Mode editor dikunci kembali.", "");
   render();
 };
 
 $("savePinBtn").onclick = () => {
   if (!isEditorUnlocked()) {
-    updateEditStateUI("Buka Mode Editor dengan PIN aktif dulu sebelum mengganti PIN.", "err");
+    $("pinNote").textContent = "Buka Mode Editor dengan nama dan PIN aktif dulu sebelum mengganti PIN.";
+    $("pinNote").className = "note err";
     return;
   }
   const nextPin = $("setPinInput").value.trim();
   if (nextPin.length < 3) {
-    updateEditStateUI("PIN baru minimal 3 karakter.", "err");
+    $("pinNote").textContent = "PIN baru minimal 3 karakter.";
+    $("pinNote").className = "note err";
     return;
   }
   setRoomPin(nextPin);
   setEditorUnlocked(true);
   $("setPinInput").value = "";
-  updateEditStateUI("Kode PIN ruang berhasil diperbarui menjadi \"" + nextPin + "\".", "ok");
+  $("pinHint").textContent = nextPin;
+  $("pinNote").innerHTML = 'PIN editor aktif ruang ini: <strong id="pinHint"></strong> (berhasil diperbarui).';
+  $("pinHint").textContent = nextPin;
+  $("pinNote").className = "note ok";
 };
 
 $("copyRoom").onclick = async () => {
@@ -342,7 +379,7 @@ function norm(d){
 
 function mutate(fn,msg){
   if (!isEditorUnlocked()) {
-    updateEditStateUI("Aksi ditolak: buka Mode Editor dengan kode PIN di tab Ruang Permainan.", "err");
+    updateEditStateUI("Aksi ditolak: isi nama dan PIN di kartu Akses Edit untuk membuka mode edit.", "err");
     return;
   }
   const entry = tm()+" · "+(ME||"Seseorang")+" — "+msg;
@@ -441,7 +478,7 @@ function render(){
   $("delRound").disabled = !canEdit || S.rounds <= 1;
   $("reset").disabled = !canEdit;
 
-  $("note").textContent=S.players.length+" pemain · "+S.rounds+" putaran · total dihitung otomatis" + (!canEdit ? " · mode lihat (buka PIN untuk mengedit)" : "") + (pendingSync ? " · pembaruan tabel menunggu selesai mengetik" : "");
+  $("note").textContent=S.players.length+" pemain · "+S.rounds+" putaran · total dihitung otomatis" + (!canEdit ? " · mode lihat (isi nama & PIN untuk mengedit)" : "") + (pendingSync ? " · pembaruan tabel menunggu selesai mengetik" : "");
   $("log").innerHTML="";
   (S.log||[]).forEach(x=>{const li=document.createElement("li");li.textContent=x;$("log").appendChild(li)});
 }
@@ -449,7 +486,7 @@ function render(){
 $("addRound").onclick=()=>mutate(c=>{c.rounds++;c.players.forEach(p=>p.s[c.rounds-1]=0)},"Putaran ditambahkan");
 const sure=(id,fn)=>{const b=$(id),t=b.textContent;b.onclick=()=>{
   if (!isEditorUnlocked()) {
-    updateEditStateUI("Aksi ditolak: buka Mode Editor dengan kode PIN di tab Ruang Permainan.", "err");
+    updateEditStateUI("Aksi ditolak: isi nama dan PIN di kartu Akses Edit untuk membuka mode edit.", "err");
     return;
   }
   if(b.dataset.a){clearTimeout(+b.dataset.a);delete b.dataset.a;b.textContent=t;fn();return}
