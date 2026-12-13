@@ -17,7 +17,7 @@ h1{font-size:22px;margin:0 0 2px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px}
 .rank{display:grid;gap:8px}
 .r{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--line)}
-.r b.n{width:26px;height:26px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:13px}
+.r b.n{min-width:28px;height:28px;padding:0 6px;border-radius:999px;background:var(--line);display:grid;place-items:center;font-size:14px}
 .r.first{border-color:var(--gold)}.r.first b.n{background:var(--gold);color:#fff}
 .r .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .r .tt{font-size:20px;font-weight:700}
@@ -123,7 +123,6 @@ if (!location.hash.slice(1) || cleanRoom(location.hash.slice(1)) !== location.ha
 $("roomLbl").textContent = "· Ruang: " + room;
 addEventListener("hashchange", () => location.reload());
 
-// Tombol Salin Link Ruang & Buat/Masuk Ruang Baru
 $("copyRoom").onclick = async () => {
   const url = location.href;
   try {
@@ -147,7 +146,6 @@ function goToRoom() {
 $("goRoomBtn").onclick = goToRoom;
 $("newRoomInput").onkeydown = e => { if (e.key === "Enter") goToRoom(); };
 
-// Simpan cache lokal per ruang agar tetap terbaca saat koneksi tidak stabil
 const cacheKey = "ps_cache_" + room;
 function saveCache(data) {
   try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch (e) {}
@@ -181,22 +179,23 @@ function isEditingScoreOrName() {
   return $("tbl").contains(act);
 }
 
+const RANK_ICONS = ["👑", "🥈", "🥉", "4", "5"];
+
 function render(){
   const act = document.activeElement;
   const key = act && act.dataset ? act.dataset.k : null;
   const editingTable = isEditingScoreOrName();
 
-  // Peringkat & log tetap diperbarui agar selalu up-to-date
   const order=S.players.map(p=>({n:p.name,t:tot(p)})).sort((a,b)=>b.t-a.t);
   $("rank").innerHTML="";
   order.forEach((o,i)=>{
     const d=document.createElement("div");d.className="r"+(i===0&&o.t>0?" first":"");
+    const badgeVal = (o.t > 0 && RANK_ICONS[i]) ? RANK_ICONS[i] : (i + 1);
     d.innerHTML='<b class="n"></b><span class="nm"></span><span class="tt"></span>';
-    d.children[0].textContent=i+1;d.children[1].textContent=o.n;d.children[2].textContent=o.t;
+    d.children[0].textContent=badgeVal;d.children[1].textContent=o.n;d.children[2].textContent=o.t;
     $("rank").appendChild(d);
   });
 
-  // Jika pengguna sedang mengetik di tabel, tunda render ulang tabel agar fokus & ketikan tidak terganggu
   if (!editingTable) {
     const t=$("tbl");t.innerHTML="";
     let h="<tr><th>Pemain</th>";
@@ -246,12 +245,10 @@ $("addP").onclick=()=>mutate(c=>{if(c.players.length<5)c.players.push({name:"Pem
 sure("delP",()=>mutate(c=>{if(c.players.length>4)c.players.pop()},"Pemain terakhir dihapus"));
 sure("reset",()=>mutate(c=>{const l=c.log;Object.assign(c,DEF());c.log=l},"Papan skor direset"));
 
-// Muat cache lokal dulu jika ada agar tampilan langsung siap
 const cached = loadCache();
 if (cached) S = cached;
 render();
 
-// Indikator status online/offline peramban
 function updateNetBadge() {
   $("offlineLbl").textContent = navigator.onLine ? "" : "· Mode Offline (cache lokal)";
 }
@@ -259,7 +256,6 @@ updateNetBadge();
 addEventListener("online", updateNetBadge);
 addEventListener("offline", updateNetBadge);
 
-// PWA Ringan (Manifest & Service Worker dinamis tanpa file eksternal)
 (function setupLightPWA() {
   try {
     const manifest = {
